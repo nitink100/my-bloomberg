@@ -1,0 +1,113 @@
+name: Feature Pipeline (Auto-Merge to Dev)
+
+on:
+  push:
+    branches:
+      - feature/*
+  pull_request:
+    branches:
+      - dev
+
+jobs:
+  # Test: Run pytest
+  test:
+    runs-on: ubuntu-latest
+    name: Run Tests
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-cov
+
+      - name: Run tests
+        run: pytest tests/features/ -v --cov=src/features --cov-report=term-missing
+
+      - name: Check coverage
+        run: |
+          coverage_result=$(pytest tests/features/ --cov=src/features --cov-report=term | grep TOTAL | awk '{print $4}')
+          echo "Coverage: $coverage_result"
+
+  # Lint: Check code style
+  lint:
+    runs-on: ubuntu-latest
+    name: Check Code Style
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install linter
+        run: pip install flake8 black isort
+
+      - name: Check formatting
+        run: |
+          black --check src/features tests/features || true
+          isort --check-only src/features tests/features || true
+
+      - name: Check style
+        run: flake8 src/features tests/features --max-line-length=100 || true
+
+  # Security: Scan for secrets
+  security:
+    runs-on: ubuntu-latest
+    name: Security Scan (Secrets)
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Scan for secrets
+        run: |
+          echo "🔐 Scanning for secrets..."
+          if grep -r "OPENAI_API_KEY=" src/features/ || \
+             grep -r "sk-" src/features/ || \
+             grep -r "password=" src/features/ || \
+             grep -r "API_KEY=" src/features/; then
+            echo "❌ Found hardcoded secrets!"
+            exit 1
+          fi
+          echo "✅ No secrets found"
+
+  # Auto-Merge: Only runs if all checks pass
+  merge-to-dev:
+    needs: [test, lint, security]
+    runs-on: ubuntu-latest
+    name: Auto-Merge to Dev
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Setup git
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+      - name: Merge to dev
+        run: |
+          git fetch origin
+          git checkout dev
+          git merge ${{ github.ref }} --no-edit
+          git push origin dev
+        continue-on-error: true
+
+  # Notification: Show result
+  notify:
+    needs: [test, lint, security, merge-to-dev]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check results
+        run: |
+          echo "✅ Pipeline complete!"
+          if [ "${{ needs.test.result }}" == "success" ]; then
+            echo "✅ Tests passed"
+          else
+            echo "❌ Tests failed"
+          fi

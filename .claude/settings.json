@@ -1,0 +1,46 @@
+{
+  "models": {
+    "harrish": {
+      "default": "claude-haiku-4-5-20251001",
+      "description": "Fast, cheap, perfect for feature implementation",
+      "alternatives": "claude-sonnet-5",
+      "when_to_use_alternatives": "Complex architecture questions or edge cases"
+    },
+    "nitin": {
+      "default": "claude-sonnet-5",
+      "description": "Careful, thoughtful, for code review and architecture"
+    }
+  },
+  "context_management": {
+    "max_session_messages": 20,
+    "archive_after_messages": 25,
+    "warning_at_70_percent": true,
+    "recommended_action": "Start new chat when conversation gets long"
+  },
+  "token_budgets": {
+    "weekly_total": 200000,
+    "per_feature_max": 50000,
+    "per_session_max": 30000,
+    "review_session_budget": 10000,
+    "notes": "Encourage efficiency, but not at cost of learning"
+  },
+  "safety": {
+    "block_secrets_scan": true,
+    "require_tests_before_merge": true,
+    "require_spec_link_in_pr": true,
+    "forbidden_files": [
+      "src/models.py",
+      "src/fetchers/*",
+      "src/email/*",
+      ".env",
+      "requirements.txt"
+    ],
+    "protected_branches": ["main"]
+  },
+  "collaboration": {
+    "mode": "shared_claude_account",
+    "ask_on_new_chat": "Are you Harrish or Nitin? (For proper context level)",
+    "code_review_model": "Sonnet (different from implementation model)",
+    "teaching_focus": true
+  }
+}

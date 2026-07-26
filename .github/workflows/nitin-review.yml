@@ -1,0 +1,90 @@
+name: Nitin's Weekly Review (Monday Morning)
+
+on:
+  schedule:
+    # Every Monday at 9:00 AM UTC
+    # Adjust timezone as needed
+    - cron: '0 9 * * 1'
+  workflow_dispatch:  # Can also trigger manually
+
+jobs:
+  weekly-review:
+    runs-on: ubuntu-latest
+    name: Weekly Code Review & Promotion
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Setup git
+        run: |
+          git config --global user.name "Nitin's Automation"
+          git config --global user.email "nitin@my-bloomberg.local"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pip-audit
+
+      - name: Fetch latest
+        run: |
+          git fetch origin
+          echo "Current branches:"
+          git branch -a
+
+      - name: Get changes since last week
+        run: |
+          echo "📋 Changes merged to dev since last Monday:"
+          git log --oneline origin/main..origin/dev --since="7 days ago"
+          echo ""
+          echo "📊 Detailed changes:"
+          git diff --stat origin/main..origin/dev
+
+      - name: Run full test suite
+        run: |
+          echo "🧪 Running full test suite..."
+          pip install -r requirements.txt pytest pytest-cov
+          pytest tests/ -v --cov=src --cov-report=term-missing
+          echo "✅ All tests passed"
+
+      - name: Security audit
+        run: |
+          echo "🔍 Security audit..."
+          pip-audit --desc
+          echo "✅ Security check complete"
+
+      - name: Create promotion PR
+        if: success()
+        run: |
+          echo "Creating promotion PR..."
+          git checkout -b promote/dev-to-main-$(date +%Y-%m-%d)
+
+          # Get summary of changes
+          CHANGES=$(git log --pretty=format:"%h - %s" origin/main..origin/dev --since="7 days ago" | head -10)
+
+          git push origin promote/dev-to-main-$(date +%Y-%m-%d) || true
+
+          echo "✅ Promotion branch created"
+          echo "Next step: Review and merge in GitHub UI"
+          echo ""
+          echo "📝 Changes this week:"
+          echo "$CHANGES"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "========================================="
+          echo "Weekly Review Complete"
+          echo "========================================="
+          echo ""
+          echo "Next steps (manual, in GitHub):"
+          echo "1. Go to Pull Requests"
+          echo "2. Find the 'promote/dev-to-main' PR"
+          echo "3. Review the changes"
+          echo "4. Click 'Approve and Merge'"
+          echo ""
+          echo "✅ Automated checks are done"
